@@ -8,7 +8,7 @@ Answers cite their sources as **article citations**, not chunk ids.
 Needs only Docker and Git. No `dvc` install and no credentials.
 
 ```bash
-git clone -b DEV https://github.com/mohamedtarek10/LLM-Project.git && cd LLM-Project
+git clone https://github.com/mohamedtarek10/LLM-Project.git && cd LLM-Project
 cp .env.example .env        # optional: put OPENAI_API_KEY in it to enable /ask
 docker compose up --build
 ```
