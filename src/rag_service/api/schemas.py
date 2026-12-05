@@ -37,3 +37,7 @@ class AskResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     documents_indexed: int
+    llm_configured: bool = Field(
+        default=False,
+        description="False until OPENAI_API_KEY is set; /ask then returns 503.",
+    )

@@ -139,6 +139,18 @@ jobs:
           path: faiss_ev/
           retention-days: 7
 
+  compose:
+    name: Compose stack (clean build)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The image pulls the corpus and index from the public DVC remote itself,
+      # so this is the same build a reviewer gets from a clean clone.
+      - name: Build, start and probe the stack
+        run: scripts/compose_smoke.sh
+
   faithfulness:
     name: RAGAS faithfulness gate
     needs: index
@@ -195,7 +207,7 @@ jobs:
 
   image:
     name: Build and push image
-    needs: faithfulness
+    needs: [faithfulness, compose]
     runs-on: ubuntu-latest
     # Only publish from the branches themselves, never from a pull request.
     if: github.event_name == 'push'
@@ -205,19 +217,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download index
-        uses: actions/download-artifact@v4
-        with:
-          name: faiss-index
-          path: faiss_ev/
-
-      # The Dockerfile copies these; make sure they exist even when the DVC
-      # remote was unavailable and the index came from the fixture.
-      - name: Ensure data directories exist
-        run: |
-          mkdir -p data files
-          [ -f data/corpus.json ] || cp tests/fixtures/corpus.json data/corpus.json
-
+      # No index artifact needed: the Dockerfile's data stage pulls the
+      # versioned corpus and index from the public DVC remote.
       - uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR

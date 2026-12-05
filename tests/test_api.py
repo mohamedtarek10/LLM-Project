@@ -68,14 +68,22 @@ def test_health_reports_healthy_with_document_count(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "healthy", "documents_indexed": 42}
+    assert response.json() == {
+        "status": "healthy",
+        "documents_indexed": 42,
+        "llm_configured": True,
+    }
 
 
 def test_health_reports_unhealthy_without_engine(client_without_engine):
     response = client_without_engine.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "unhealthy", "documents_indexed": 0}
+    assert response.json() == {
+        "status": "unhealthy",
+        "documents_indexed": 0,
+        "llm_configured": False,
+    }
 
 
 def test_validation_takes_precedence_over_unavailable_engine(client_without_engine):

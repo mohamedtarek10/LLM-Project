@@ -3,22 +3,34 @@
 Retrieval-augmented question answering over a structured document corpus.
 Answers cite their sources as **article citations**, not chunk ids.
 
-## Run the Q&A service (3 commands)
+## Quick start (3 commands)
+
+Needs only Docker and Git. No `dvc` install and no credentials.
 
 ```bash
-dvc pull
-docker build -t rag-service .
-docker run -p 8000:8000 -e OPENAI_API_KEY=$OPENAI_API_KEY rag-service
+git clone -b DEV https://github.com/mohamedtarek10/LLM-Project.git && cd LLM-Project
+cp .env.example .env        # optional: put OPENAI_API_KEY in it to enable /ask
+docker compose up --build
 ```
 
-`dvc pull` fetches the corpus and the prebuilt vector store, which are tracked
-with DVC rather than committed to git. They are then baked into the image, so
-the running container needs no data download and no index build.
+The image builds from a clean clone. Its first stage runs `dvc pull` against
+the [public DVC remote](#where-the-data-lives-a-github-repository-as-the-dvc-remote)
+and fetches the corpus and FAISS index at the exact versions in `dvc.lock`.
+They are then baked into the image, so the running container downloads
+nothing and builds no index.
 
-`OPENAI_API_KEY` is needed for the generative answer. Retrieval itself needs no
-key when the index was built with the offline `hashing` backend, which is the
-default in `params.yaml` — the index records which model built it and the
-service matches it automatically.
+Without `OPENAI_API_KEY` the API still starts: `/health` reports the index
+with `"llm_configured": false`, and `/ask` returns 503 with a message saying
+what to set. Retrieval itself needs no key, because the index was built with
+the offline `hashing` backend (the default in `params.yaml`). The index
+records which model built it, and the service matches it automatically.
+
+To check the whole stack end to end (build, health, 422 on a blank question,
+and 503 or 200 on a real one):
+
+```bash
+scripts/compose_smoke.sh
+```
 
 Check it is up:
 

@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, status
 from rag_service import __version__
 from rag_service.api.dependencies import require_engine
 from rag_service.api.schemas import AskRequest, AskResponse, HealthResponse
-from rag_service.rag import RagEngine, get_engine
+from rag_service.rag import LLMNotConfiguredError, RagEngine, get_engine
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,11 @@ def create_app() -> FastAPI:
         engine: RagEngine | None = getattr(app.state, "engine", None)
         if engine is None:
             return HealthResponse(status="unhealthy", documents_indexed=0)
-        return HealthResponse(status="healthy", documents_indexed=engine.documents_indexed)
+        return HealthResponse(
+            status="healthy",
+            documents_indexed=engine.documents_indexed,
+            llm_configured=getattr(engine, "llm_configured", True),
+        )
 
     @app.post("/ask", response_model=AskResponse, tags=["qa"])
     def ask(payload: AskRequest) -> AskResponse:
@@ -51,6 +55,10 @@ def create_app() -> FastAPI:
         engine = require_engine(app)
         try:
             result = engine.ask(payload.question, session_id=payload.session_id)
+        except LLMNotConfiguredError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+            ) from exc
         except Exception as exc:
             logger.exception("Failed to answer question")
             raise HTTPException(

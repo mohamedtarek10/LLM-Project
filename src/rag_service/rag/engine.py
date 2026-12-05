@@ -20,6 +20,10 @@ from rag_service.rag.prompts import DOCUMENT_PROMPT, answer_prompt, contextualiz
 MAX_HISTORY_MESSAGES = 4
 
 
+class LLMNotConfiguredError(RuntimeError):
+    """The index is loaded but there is no LLM to answer with (no API key)."""
+
+
 @dataclass
 class Answer:
     answer: str
@@ -34,9 +38,12 @@ class RagEngine:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
         self.vectorstore = load_index(self.settings)
-        self.llm = self._build_llm()
         self._histories: dict[str, BaseChatMessageHistory] = {}
-        self._chain = self._build_chain()
+        # Without a key the service still starts: the index is loaded and
+        # /health reports it, so a fresh `docker compose up` is observable
+        # before any secret is configured. Only answering needs the LLM.
+        self.llm = self._build_llm() if self.settings.openai_api_key else None
+        self._chain = self._build_chain() if self.llm is not None else None
 
     # --- wiring ----------------------------------------------------------- #
     def _build_llm(self):
@@ -94,7 +101,15 @@ class RagEngine:
     def documents_indexed(self) -> int:
         return count_documents(self.vectorstore)
 
+    @property
+    def llm_configured(self) -> bool:
+        return self._chain is not None
+
     def ask(self, question: str, session_id: str = "default") -> Answer:
+        if self._chain is None:
+            raise LLMNotConfiguredError(
+                "No LLM is configured: set OPENAI_API_KEY (see .env.example) and restart."
+            )
         result = self._chain.invoke(
             {"input": question},
             config={"configurable": {"session_id": session_id}},

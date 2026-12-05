@@ -2,7 +2,7 @@
 .gitignore
 .venv
 venv
-__pycache__
+**/__pycache__
 *.pyc
 *.egg-info
 .pytest_cache
@@ -11,8 +11,18 @@ tests/
 reports/
 finetune/
 results/
+docs/
 mlruns/
+mlflow.db
+mlartifacts/
 .dvc/cache
+.dvc/tmp
+.dvc/config.local
 *.md
 !README.md
 .env
+# DVC outputs never come from the build context, even when a local checkout
+# has them: the image must build the same way from a clean clone.
+faiss_ev/
+data/corpus.json
+files/

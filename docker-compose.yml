@@ -1,0 +1,36 @@
+# Quick start:
+#   cp .env.example .env      # then put your OPENAI_API_KEY in it
+#   docker compose up --build
+#   curl localhost:8000/health
+#
+# Without a key the API still starts and /health reports the index; /ask
+# returns 503 until OPENAI_API_KEY is set.
+name: llm-project
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: llm-project-api:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      RAG_LLM_MODEL: ${RAG_LLM_MODEL:-gpt-4o-mini}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import json,sys,urllib.request;
+          d=json.load(urllib.request.urlopen('http://localhost:8000/health'));
+          sys.exit(0 if d['status']=='healthy' and d['documents_indexed']>0 else 1)
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5

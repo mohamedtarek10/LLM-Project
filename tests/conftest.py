@@ -8,8 +8,9 @@ from rag_service.rag.engine import Answer
 class StubEngine:
     """Stands in for RagEngine so the API can be tested without an LLM or index."""
 
-    def __init__(self, documents_indexed: int = 42):
+    def __init__(self, documents_indexed: int = 42, llm_configured: bool = True):
         self.documents_indexed = documents_indexed
+        self.llm_configured = llm_configured
         self.calls: list[tuple[str, str]] = []
 
     def ask(self, question: str, session_id: str = "default") -> Answer:
