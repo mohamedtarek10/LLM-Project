@@ -5,13 +5,13 @@ stages:
     deps:
     - path: files
       hash: md5
-      md5: 9e01abbaf3b4b0c97bd17895a244e5d8.dir
-      size: 4551335
+      md5: 82b6cea8105294ae1cf2d913e31e4e64.dir
+      size: 4551329
       nfiles: 3
     - path: src/rag_service/extraction
       hash: md5
-      md5: ae1156c47f6f1ceb1c578245ea682c18.dir
-      size: 8877
+      md5: a3772bba8f7be3afe2937402a6ae540f.dir
+      size: 8720
       nfiles: 3
     outs:
     - path: data/corpus.json
@@ -27,8 +27,8 @@ stages:
       size: 2
     - path: src/rag_service/ingest
       hash: md5
-      md5: dbfec35a6d877eb391c61f2f2c58ecfd.dir
-      size: 14431
+      md5: d450bde9c9bc82638a8487ff4e399838.dir
+      size: 14140
       nfiles: 5
     params:
       params.yaml:
@@ -38,6 +38,6 @@ stages:
     outs:
     - path: faiss_ev
       hash: md5
-      md5: 8bbf227d42a716ba4b69bb65ea45606a.dir
-      size: 384742
+      md5: 376b52571a397d255301d75814d5ddbc.dir
+      size: 384735
       nfiles: 3

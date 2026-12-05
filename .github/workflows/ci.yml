@@ -86,24 +86,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev,ingest,tracking]"
 
-      # The real corpus lives behind the DVC remote. When credentials for it are
-      # configured, reproduce the pipeline for real; otherwise fall back to the
-      # committed fixture so the stages are still exercised on every push.
+      # The default DVC remote is the public GitHub data repository, read over
+      # HTTPS, so pulling needs no secret. If GitHub is unreachable, fall back
+      # to the committed fixture so the stages are still exercised.
+      - name: Check the DVC remote is shareable
+        run: rag-check-remote
+
       - name: Pull data (DVC)
         id: dvc
         continue-on-error: true
-        env:
-          DVC_REMOTE_URL: ${{ secrets.DVC_REMOTE_URL }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          if [ -z "$DVC_REMOTE_URL" ]; then
-            echo "DVC_REMOTE_URL not set; will use the committed fixture corpus."
-            exit 1
-          fi
-          dvc remote modify --local storage url "$DVC_REMOTE_URL"
           dvc pull
-          echo "pulled=true" >> "$GITHUB_OUTPUT"
+          dvc status
 
       - name: Build index
         id: build

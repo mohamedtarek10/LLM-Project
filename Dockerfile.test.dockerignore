@@ -1,0 +1,19 @@
+# Used instead of .dockerignore when building Dockerfile.test: unlike the
+# runtime image, the test image needs tests/ and the DVC metadata.
+.git
+.venv
+venv
+**/__pycache__
+*.pyc
+*.egg-info
+.pytest_cache
+.ruff_cache
+mlruns/
+mlflow.db
+mlartifacts/
+.dvc/cache
+.dvc/tmp
+.dvc/config.local
+faiss_ev/
+files/*.pdf
+.env

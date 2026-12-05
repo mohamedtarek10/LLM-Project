@@ -68,6 +68,8 @@ rag-extract = "rag_service.cli:extract"
 rag-ingest = "rag_service.cli:main"
 rag-sweep = "rag_service.cli:sweep"
 rag-eval = "rag_service.cli:evaluate_faithfulness_cli"
+rag-publish-data = "rag_service.data_remote:publish_cli"
+rag-check-remote = "rag_service.data_remote:check_cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]

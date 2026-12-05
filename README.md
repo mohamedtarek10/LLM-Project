@@ -93,11 +93,56 @@ Two stages, defined in `dvc.yaml`:
 entries change, so changing `chunking.chunk_size` re-indexes without re-parsing
 the PDF.
 
-The default remote is a local directory, which is enough to demonstrate
-`dvc push` / `dvc pull`. Point it at shared storage for real use:
+### Where the data lives: a GitHub repository as the DVC remote
+
+The DVC remote is a second public repository,
+[`LLM-Project-data`](https://github.com/mohamedtarek10/LLM-Project-data).
+`.dvc/config` defines two remotes over the same storage:
+
+| Remote | URL | Used for | Needs |
+| ------ | --- | -------- | ----- |
+| `github` (default) | `https://raw.githubusercontent.com/mohamedtarek10/LLM-Project-data/main/dvcstore` | `dvc pull` | nothing: anonymous HTTPS |
+| `github-push` | `../../LLM-Project-data/dvcstore` (a clone next to this repo) | `dvc push` | write access to the data repo |
+
+**Why GitHub and not S3, Google Drive or DagsHub?**
+
+- **Anyone can pull, with no account and no secret.** DVC stores data as plain
+  content-addressed files (`files/md5/ab/cdef…`). GitHub serves every file of a
+  public repository over HTTPS, and DVC's `http` remote reads exactly that
+  layout. A reviewer, a CI runner and the Docker build all run `dvc pull` the
+  same way.
+- **No new service to sign up for or pay for.** The first remote was
+  `D:/dvcstore`, a folder on one laptop that nobody else could reach. DagsHub
+  had closed registration. Google Drive now blocks DVC's default sign-in app
+  and makes every reader log in. Cloud buckets need a billing account.
+- **The data is small.** The PDF is 4.5 MB, and the corpus and FAISS index
+  together are under 1 MB. That is well inside GitHub's 100 MB per-file limit.
+  The data repo carries `* -text` in `.gitattributes`, so Git never rewrites
+  line endings inside DVC objects and every hash stays valid.
+- **The data keeps its own history.** Code and data are versioned apart, so a
+  data change is a commit in the data repo and a new `dvc.lock` here.
+
+Trade-offs: the HTTPS remote is read-only, so publishing takes two steps (a
+`dvc push` into the clone, then a `git push`), and the approach does not scale
+to gigabytes. For a large corpus, move `github` to an S3 bucket.
+`rag-check-remote` (also run in CI and the tests) refuses a default remote
+that is a machine-local path or not anonymous HTTPS, so the `D:/` mistake
+cannot come back.
+
+**Pull (anyone):**
 
 ```bash
-dvc remote add -d storage s3://your-bucket/rag-service
+dvc pull            # PDF, corpus JSON and FAISS index, no credentials
+dvc status          # "Data and pipelines are up to date."
+```
+
+**Publish (maintainer):**
+
+```bash
+git clone https://github.com/mohamedtarek10/LLM-Project-data.git ../LLM-Project-data
+dvc repro                                  # rebuild what changed
+rag-publish-data -m "Describe the data change"   # dvc push -r github-push + git push
+git add dvc.lock files/*.dvc && git commit -m "Update data"
 ```
 
 ### The corpus format
@@ -210,11 +255,25 @@ from forks, which cannot read secrets.
 
 ### Data in CI
 
-The real corpus lives behind the DVC remote, which a runner cannot reach by
-default. Set `DVC_REMOTE_URL` (plus cloud credentials) as secrets and the
-`index` job runs `dvc pull && dvc repro` for real. Without them it falls back
-to `tests/fixtures/corpus.json`, a 12-article fixture that still exercises the
-article-segmented path end to end, and says so in the job log.
+The `index` job runs `rag-check-remote`, then `dvc pull && dvc repro` from
+the public GitHub remote, with no secrets. Only if GitHub cannot be reached
+does it fall back to `tests/fixtures/corpus.json`, a 12-article fixture that
+still exercises the article-segmented path end to end. It says so in the job
+log.
+
+## Tests in Docker
+
+`Dockerfile.test` builds an image with the full toolchain (the `dev`,
+`ingest` and `tracking` extras, plus `git` and `dvc`). Run every test in it,
+including the DVC round trip that publishes to a Git data repo and pulls it
+back over HTTP:
+
+```bash
+docker build -f Dockerfile.test -t rag-service-test .
+docker run --rm rag-service-test
+# also check that the live GitHub remote serves the tracked PDF:
+docker run --rm -e RAG_LIVE_DVC=1 rag-service-test pytest -q tests/test_data_remote.py
+```
 
 ## Layout
 

@@ -1,4 +1,6 @@
 [core]
-    remote = storage
-['remote "storage"']
-    url = D:/dvcstore
+    remote = github
+['remote "github"']
+    url = https://raw.githubusercontent.com/mohamedtarek10/LLM-Project-data/main/dvcstore
+['remote "github-push"']
+    url = ../../LLM-Project-data/dvcstore

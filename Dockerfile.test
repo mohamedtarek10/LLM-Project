@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Test image: the full suite, including the tests that need the dvc and git
+# executables. Build and run with:
+#   docker build -f Dockerfile.test -t rag-service-test .
+#   docker run --rm rag-service-test
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    RAG_EMBEDDING_MODEL=hashing
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/* \
+    && git config --global --add safe.directory '*'
+
+WORKDIR /app
+
+# --- dependencies (cached independently of the source) ---------------------- #
+COPY pyproject.toml README.md ./
+COPY src/rag_service/__init__.py src/rag_service/__init__.py
+RUN pip install --upgrade pip && pip install -e ".[dev,ingest,tracking]"
+
+# --- source, tests and DVC metadata ----------------------------------------- #
+COPY . .
+
+CMD ["pytest", "-q", "-rs"]
