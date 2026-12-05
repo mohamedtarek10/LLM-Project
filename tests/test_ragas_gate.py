@@ -234,3 +234,54 @@ def test_cli_honours_a_custom_threshold(monkeypatch, tmp_path):
 
     assert passing == 0
     assert failing == 1
+
+
+# --------------------------------------------------------------------------- #
+# The CLI when the evaluation cannot run at all (bad key, no quota, ...)
+# --------------------------------------------------------------------------- #
+def run_failing_cli(monkeypatch, tmp_path, error):
+    import rag_service.rag as rag
+
+    class BrokenEngine:
+        llm = None
+
+        def ask(self, question, session_id="default"):
+            raise error
+
+    questions_path = tmp_path / "q.json"
+    questions_path.write_text(json.dumps(["question"]), encoding="utf-8")
+    monkeypatch.setattr(rag, "RagEngine", lambda *a, **k: BrokenEngine())
+    monkeypatch.setattr(
+        "sys.argv",
+        ["rag-eval", "--questions", str(questions_path), "--report", str(tmp_path / "r.json")],
+    )
+    from rag_service.cli import evaluate_faithfulness_cli
+
+    with pytest.raises(SystemExit) as exc_info:
+        evaluate_faithfulness_cli()
+    return exc_info.value.code
+
+
+def test_cli_exits_2_when_the_evaluation_cannot_run(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    code = run_failing_cli(monkeypatch, tmp_path, RuntimeError("401 invalid_api_key"))
+    assert code == 2
+    captured = capsys.readouterr()
+    assert "RAGAS evaluation could not run: RuntimeError: 401 invalid_api_key" in captured.err
+    assert "::error" not in captured.out
+
+
+def test_cli_annotates_the_cause_on_github_actions(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    code = run_failing_cli(monkeypatch, tmp_path, RuntimeError("quota\n100% used"))
+    assert code == 2
+    out = capsys.readouterr().out
+    assert "::error title=RAGAS faithfulness gate::" in out
+    assert "quota%0A100%25 used" in out
+
+
+def test_github_annotation_escapes_and_truncates():
+    from rag_service.cli import github_annotation
+
+    assert github_annotation("a%b\r\nc") == "a%25b%0D%0Ac"
+    assert len(github_annotation("x" * 5000)) == 1000

@@ -203,8 +203,18 @@ if __name__ == "__main__":
 # --------------------------------------------------------------------------- #
 # rag-eval
 # --------------------------------------------------------------------------- #
+def github_annotation(message: str, limit: int = 1000) -> str:
+    """Escape a message for a GitHub Actions workflow command."""
+    message = message[:limit]
+    return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
 def evaluate_faithfulness_cli() -> None:
-    """Run the RAGAS faithfulness gate. Exits non-zero below the threshold."""
+    """Run the RAGAS faithfulness gate.
+
+    Exit codes: 0 passed, 1 faithfulness below the threshold, 2 could not run.
+    """
+    import os
     import sys
 
     defaults = settings_from_params()
@@ -234,7 +244,21 @@ def evaluate_faithfulness_cli() -> None:
         args.min_faithfulness if args.min_faithfulness is not None else DEFAULT_MIN_FAITHFULNESS
     )
     questions = load_questions(args.questions)
-    report = evaluate_faithfulness(RagEngine(defaults), questions, threshold=threshold)
+    try:
+        report = evaluate_faithfulness(RagEngine(defaults), questions, threshold=threshold)
+    except Exception as exc:
+        # An API error (bad key, no quota, unknown model) is not a low score:
+        # say so plainly, and as a GitHub annotation, which shows on the run
+        # page without opening the log. Exit 2 keeps it apart from a gate
+        # failure (exit 1).
+        import traceback
+
+        traceback.print_exc()
+        message = f"RAGAS evaluation could not run: {type(exc).__name__}: {exc}"
+        print(message, file=sys.stderr)
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            print(f"::error title=RAGAS faithfulness gate::{github_annotation(message)}")
+        sys.exit(2)
 
     path = report.write(args.report)
     print(f"\n{report.summary()}")
