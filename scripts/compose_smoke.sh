@@ -9,12 +9,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 PORT="${API_PORT:-8000}"
+# python3 on Linux/macOS; on Windows Git Bash `python3` may be a Store stub.
+if python3 -c "" >/dev/null 2>&1; then PY=python3; else PY=python; fi
+TMP="$(mktemp -d)"
 BASE="http://localhost:${PORT}"
 
 cleanup() {
   if [ "${KEEP_UP:-0}" != "1" ]; then
     docker compose down --remove-orphans >/dev/null 2>&1 || true
   fi
+  rm -rf "$TMP"
 }
 trap cleanup EXIT
 
@@ -26,7 +30,7 @@ docker compose up -d --build --wait --wait-timeout 180 || fail "stack did not be
 echo "==> GET /health"
 health="$(curl -sf "${BASE}/health")" || fail "/health unreachable"
 echo "    ${health}"
-python3 - "$health" <<'PY' || fail "/health is not healthy with documents"
+$PY - "$health" <<'PY' || fail "/health is not healthy with documents"
 import json, sys
 d = json.loads(sys.argv[1])
 assert d["status"] == "healthy", d
@@ -38,13 +42,13 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE}/ask" \
   -H 'content-type: application/json' -d '{"question":"   "}')"
 [ "$code" = "422" ] || fail "blank question returned ${code}, expected 422"
 
-llm="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["llm_configured"])' "$health")"
+llm="$($PY -c 'import json,sys; print(json.loads(sys.argv[1])["llm_configured"])' "$health")"
 echo "==> POST /ask with a real question (llm_configured=${llm})"
-code="$(curl -s -o /tmp/ask.json -w '%{http_code}' -X POST "${BASE}/ask" \
+code="$(curl -s -o $TMP/ask.json -w '%{http_code}' -X POST "${BASE}/ask" \
   -H 'content-type: application/json' -d '{"question":"What does the guide say about charging?"}')"
 if [ "$llm" = "True" ]; then
-  [ "$code" = "200" ] || fail "/ask returned ${code}: $(cat /tmp/ask.json)"
-  python3 -c 'import json; d=json.load(open("/tmp/ask.json")); assert d["answer"], d; print("    sources:", d["sources"])'
+  [ "$code" = "200" ] || fail "/ask returned ${code}: $(cat $TMP/ask.json)"
+  $PY -c 'import json; d=json.load(open("$TMP/ask.json")); assert d["answer"], d; print("    sources:", d["sources"])'
 else
   [ "$code" = "503" ] || fail "/ask without a key returned ${code}, expected 503"
   echo "    503 as expected: no OPENAI_API_KEY in .env"
