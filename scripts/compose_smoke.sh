@@ -44,11 +44,11 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE}/ask" \
 
 llm="$($PY -c 'import json,sys; print(json.loads(sys.argv[1])["llm_configured"])' "$health")"
 echo "==> POST /ask with a real question (llm_configured=${llm})"
-code="$(curl -s -o $TMP/ask.json -w '%{http_code}' -X POST "${BASE}/ask" \
+code="$(curl -s -o "$TMP/ask.json" -w '%{http_code}' -X POST "${BASE}/ask" \
   -H 'content-type: application/json' -d '{"question":"What does the guide say about charging?"}')"
 if [ "$llm" = "True" ]; then
-  [ "$code" = "200" ] || fail "/ask returned ${code}: $(cat $TMP/ask.json)"
-  $PY -c 'import json; d=json.load(open("$TMP/ask.json")); assert d["answer"], d; print("    sources:", d["sources"])'
+  [ "$code" = "200" ] || fail "/ask returned ${code}: $(cat "$TMP/ask.json")"
+  $PY -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["answer"], d; print("    sources:", d["sources"])' "$TMP/ask.json"
 else
   [ "$code" = "503" ] || fail "/ask without a key returned ${code}, expected 503"
   echo "    503 as expected: no OPENAI_API_KEY in .env"
