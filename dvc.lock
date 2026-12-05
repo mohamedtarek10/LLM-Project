@@ -27,8 +27,8 @@ stages:
       size: 2
     - path: src/rag_service/ingest
       hash: md5
-      md5: d450bde9c9bc82638a8487ff4e399838.dir
-      size: 14140
+      md5: 80757f0ca46273bdf5ac8b675f66b4df.dir
+      size: 14963
       nfiles: 5
     params:
       params.yaml:
@@ -38,6 +38,6 @@ stages:
     outs:
     - path: faiss_ev
       hash: md5
-      md5: 376b52571a397d255301d75814d5ddbc.dir
+      md5: 1b519e4bb022724626525978a41d8aa6.dir
       size: 384735
       nfiles: 3

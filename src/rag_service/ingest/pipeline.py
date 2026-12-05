@@ -83,6 +83,20 @@ def load_pdf_documents(target_directory: Path | str) -> list[Document]:
 # --------------------------------------------------------------------------- #
 # Index building
 # --------------------------------------------------------------------------- #
+def squared_l2_relevance(distance: float) -> float:
+    """Map a FAISS distance to a relevance score in [0, 1].
+
+    FAISS ``IndexFlatL2`` returns *squared* L2 distances. For the unit-length
+    vectors every backend here produces, that is ``2 - 2*cos``, so it lies in
+    [0, 4]. LangChain's default for FAISS assumes plain L2 and computes
+    ``1 - d/sqrt(2)``, which goes negative once ``d > 1.41`` (cosine below
+    0.29). With ``score_threshold`` retrieval those passages were all dropped:
+    16 of the 20 RAGAS questions got no context at all. ``1 - d/4`` is
+    ``(1 + cos) / 2``: 1 for an identical vector, 0 for the opposite one.
+    """
+    return min(1.0, max(0.0, 1.0 - distance / 4.0))
+
+
 def build_index(settings: Settings | None = None, save: bool = True) -> FAISS:
     """Build the vector store from the best available source.
 
@@ -110,7 +124,11 @@ def build_index(settings: Settings | None = None, save: bool = True) -> FAISS:
         )
 
     print(f"Embedding {len(chunks)} chunks from {len(documents)} documents...")
-    vectorstore = FAISS.from_documents(documents=chunks, embedding=get_embeddings(settings))
+    vectorstore = FAISS.from_documents(
+        documents=chunks,
+        embedding=get_embeddings(settings),
+        relevance_score_fn=squared_l2_relevance,
+    )
 
     if save:
         settings.index_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -183,6 +201,7 @@ def load_index(settings: Settings | None = None) -> FAISS:
         str(settings.index_dir),
         embeddings=get_embeddings(settings),
         allow_dangerous_deserialization=True,
+        relevance_score_fn=squared_l2_relevance,
     )
 
 
