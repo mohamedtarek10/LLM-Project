@@ -257,8 +257,10 @@ jobs:
 
       - name: Smoke test the pushed image
         run: |
-          docker run -d --name rag -p 8000:8000 \
-            ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
+          # Image references must be lowercase; the repository name is not.
+          # (metadata-action lowercases the tags it pushes, so match it.)
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-${GITHUB_SHA}"
+          docker run -d --name rag -p 8000:8000 "$image"
           for _ in $(seq 1 30); do
             curl -sf localhost:8000/health && break || sleep 2
           done
