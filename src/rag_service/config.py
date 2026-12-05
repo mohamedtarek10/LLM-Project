@@ -52,6 +52,12 @@ class Settings(BaseSettings):
             import os
 
             self.openai_api_key = os.getenv("OPENAI_API_KEY")
+        # A pasted secret often carries a trailing newline or space. httpx then
+        # rejects the Authorization header and the OpenAI client reports only
+        # "Connection error", which looks like a network fault. Strip it, and
+        # treat a blank key as no key.
+        if self.openai_api_key is not None:
+            self.openai_api_key = self.openai_api_key.strip() or None
 
     def as_run_params(self) -> dict[str, object]:
         """The subset worth logging as MLflow params."""
