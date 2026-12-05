@@ -9,9 +9,6 @@ on:
 
 env:
   PYTHON_VERSION: "3.11"
-  # Keep CI off the paid embedding path: the offline backend is deterministic,
-  # so index rebuilds and retrieval checks need no secret.
-  RAG_EMBEDDING_MODEL: hashing
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -44,6 +41,9 @@ jobs:
     name: Test
     needs: lint
     runs-on: ubuntu-latest
+    env:
+      # Unit tests stay offline: the deterministic hashing backend needs no key.
+      RAG_EMBEDDING_MODEL: hashing
     steps:
       - uses: actions/checkout@v4
 
@@ -99,8 +99,13 @@ jobs:
           dvc pull
           dvc status
 
+      # The served index uses OpenAI embeddings (params.yaml). `dvc repro`
+      # re-embeds only if the data, code or params changed since dvc.lock, and
+      # the retrieval check below embeds its query, so both get the key.
       - name: Build index
         id: build
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           if [ "${{ steps.dvc.outcome }}" = "success" ]; then
             echo "::notice::Reproducing the pipeline from DVC-tracked data"
@@ -109,13 +114,15 @@ jobs:
           else
             echo "::warning::DVC remote unavailable - building from tests/fixtures/corpus.json"
             export RAG_CORPUS_JSON="$PWD/tests/fixtures/corpus.json"
-            rag-ingest
+            rag-ingest --embedding-model hashing
             documents=$(python -c "import json;print(json.load(open('faiss_ev/index_meta.json'))['documents'])")
           fi
           echo "documents=$documents" >> "$GITHUB_OUTPUT"
           test "$documents" -gt 0
 
       - name: Check the index answers a query
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           if [ "${{ steps.dvc.outcome }}" != "success" ]; then
             export RAG_CORPUS_JSON="$PWD/tests/fixtures/corpus.json"

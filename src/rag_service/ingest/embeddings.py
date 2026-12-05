@@ -68,8 +68,36 @@ class HashingEmbeddings(Embeddings):
         return [self.embed_query(text) for text in texts]
 
 
-def get_embeddings(settings: Settings | None = None) -> Embeddings:
-    """Build the embedding backend named by ``settings.embedding_model``."""
+class MissingKeyEmbeddings(Embeddings):
+    """Stands in for an OpenAI model when no key is configured.
+
+    Loading a FAISS index needs an embeddings object but never calls it, so
+    the service can start, count the index and report on /health without a
+    key. Embedding anything (a query, a new document) fails with the reason.
+    """
+
+    def __init__(self, model: str):
+        self.model = model
+
+    def _fail(self):
+        raise RuntimeError(
+            f"embedding_model={self.model!r} needs OPENAI_API_KEY to embed text. "
+            "Set it (see .env.example) and restart."
+        )
+
+    def embed_query(self, text: str) -> list[float]:
+        self._fail()
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self._fail()
+
+
+def get_embeddings(settings: Settings | None = None, require_key: bool = True) -> Embeddings:
+    """Build the embedding backend named by ``settings.embedding_model``.
+
+    With ``require_key=False`` a missing OpenAI key yields
+    :class:`MissingKeyEmbeddings` instead of an error, for loading an index.
+    """
     settings = settings or get_settings()
     name = settings.embedding_model
 
@@ -87,6 +115,8 @@ def get_embeddings(settings: Settings | None = None) -> Embeddings:
     from langchain_openai import OpenAIEmbeddings
 
     if not settings.openai_api_key:
+        if not require_key:
+            return MissingKeyEmbeddings(name)
         raise RuntimeError(
             f"embedding_model={name!r} needs OPENAI_API_KEY. Set it, or use "
             f"RAG_EMBEDDING_MODEL={HASHING_BACKEND} for an offline run."

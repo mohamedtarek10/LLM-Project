@@ -6,9 +6,11 @@ chunking:
   chunk_overlap: 500
 
 embedding:
-  # "hashing" is the offline default so `dvc repro` and CI need no API key.
-  # Set to an OpenAI model (e.g. text-embedding-3-small) for production.
-  model: hashing
+  # OpenAI embeddings: semantic retrieval good enough to pass the RAGAS gate.
+  # `dvc repro` of the index stage therefore needs OPENAI_API_KEY; `dvc pull`
+  # does not. "hashing" (offline, lexical) remains available for tests and
+  # for experiments: `rag-ingest --embedding-model hashing`.
+  model: text-embedding-3-small
 
 retrieval:
   k: 4

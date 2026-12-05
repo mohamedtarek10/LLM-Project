@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     # --- models -------------------------------------------------------------
     # "hashing" (offline), "hf:<model-id>" (local), or an OpenAI model name.
-    embedding_model: str = "text-embedding-ada-002"
+    embedding_model: str = "text-embedding-3-small"
     hashing_dim: int = 512
     llm_model: str = "gpt-4o-mini"
     llm_temperature: float = 0.0

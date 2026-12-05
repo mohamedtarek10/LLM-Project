@@ -199,7 +199,7 @@ def load_index(settings: Settings | None = None) -> FAISS:
     print(f"Loading FAISS index from {settings.index_dir}")
     return FAISS.load_local(
         str(settings.index_dir),
-        embeddings=get_embeddings(settings),
+        embeddings=get_embeddings(settings, require_key=False),
         allow_dangerous_deserialization=True,
         relevance_score_fn=squared_l2_relevance,
     )

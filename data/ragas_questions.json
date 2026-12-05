@@ -1,62 +1,22 @@
 [
-  {
-    "question": "What is an EV charging station?"
-  },
-  {
-    "question": "What are the main types of EV charging connectors?"
-  },
-  {
-    "question": "How does DC fast charging differ from AC charging?"
-  },
-  {
-    "question": "What power levels are typical for Level 2 charging?"
-  },
-  {
-    "question": "What safety requirements apply to charging equipment?"
-  },
-  {
-    "question": "What should be considered when siting a public charger?"
-  },
-  {
-    "question": "How is grid capacity assessed for a charging installation?"
-  },
-  {
-    "question": "What are the accessibility requirements for charging bays?"
-  },
-  {
-    "question": "What signage is required at a charging location?"
-  },
-  {
-    "question": "How is a charging session authenticated?"
-  },
-  {
-    "question": "What payment methods are supported at public chargers?"
-  },
-  {
-    "question": "What maintenance is required for charging equipment?"
-  },
-  {
-    "question": "How are faults reported and handled?"
-  },
-  {
-    "question": "What are the cable and connector specifications?"
-  },
-  {
-    "question": "What environmental protection ratings apply to outdoor units?"
-  },
-  {
-    "question": "How is charging equipment earthed and protected?"
-  },
-  {
-    "question": "What communication protocols connect a charger to its backend?"
-  },
-  {
-    "question": "What metering accuracy is required for billing?"
-  },
-  {
-    "question": "How should charging points be spaced in a car park?"
-  },
-  {
-    "question": "What documentation must be kept for a charging installation?"
-  }
+  {"question": "At what height should charging station components that are reached by hand be placed?", "source_page": 21},
+  {"question": "How should the plug handle of a charging station be designed?", "source_page": 21},
+  {"question": "When should a cable management system be provided for a charging cable?", "source_page": 22},
+  {"question": "What is the maximum force PAS 1899:2022 recommends to lift a 4 metre charging cable?", "source_page": 22},
+  {"question": "What maximum charging cable length does PAS 1899:2022 recommend?", "source_page": 22},
+  {"question": "What is the recommended maximum connection force for inserting a charging cable?", "source_page": 23},
+  {"question": "How should a charging station socket cover be designed?", "source_page": 23},
+  {"question": "At what angle should a charging station screen be tilted?", "source_page": 24},
+  {"question": "Which payment methods should a charging station offer, and which should be avoided?", "source_page": 24},
+  {"question": "How can a charging station be made easy to detect for other road users and people with visual impairments?", "source_page": 25},
+  {"question": "Should a charging station have an emergency stop button?", "source_page": 26},
+  {"question": "What footwell clearance should be provided at the base of a charging point?", "source_page": 27},
+  {"question": "What are the recommended dimensions of a perpendicular charging bay?", "source_page": 29},
+  {"question": "What are the recommended dimensions of a parallel charging bay?", "source_page": 30},
+  {"question": "How much space does a wheelchair user need to turn next to a charging station?", "source_page": 30},
+  {"question": "What surface gradient is recommended for a charging bay?", "source_page": 31},
+  {"question": "What surface friction is recommended for the ground around a charging bay?", "source_page": 31},
+  {"question": "What lighting level is recommended around a public charging station?", "source_page": 34},
+  {"question": "What do the guidelines recommend about bollards and impact protection barriers near a charging station?", "source_page": 35},
+  {"question": "What is the recommended maximum height of impact protection barriers near a charging station?", "source_page": 35}
 ]
