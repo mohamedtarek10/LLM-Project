@@ -1,7 +1,12 @@
 # LLM-Project — RAG Q&A Service
 
+[![CI](https://github.com/mohamedtarek10/LLM-Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mohamedtarek10/LLM-Project/actions/workflows/ci.yml)
+
 Retrieval-augmented question answering over a structured document corpus.
 Answers cite their sources as **article citations**, not chunk ids.
+
+[Architecture](#architecture) · [Changelog](CHANGELOG.md) ·
+RAGAS faithfulness **0.850** (gate: 0.75)
 
 ## Quick start (3 commands)
 
@@ -21,9 +26,9 @@ nothing and builds no index.
 
 Without `OPENAI_API_KEY` the API still starts: `/health` reports the index
 with `"llm_configured": false`, and `/ask` returns 503 with a message saying
-what to set. Retrieval itself needs no key, because the index was built with
-the offline `hashing` backend (the default in `params.yaml`). The index
-records which model built it, and the service matches it automatically.
+what to set. With the key, questions are embedded with the same model that
+built the index (`text-embedding-3-small`, recorded in
+`faiss_ev/index_meta.json`) and answered by `gpt-4o-mini`.
 
 To check the whole stack end to end (build, health, 422 on a blank question,
 and 503 or 200 on a real one):
@@ -31,6 +36,51 @@ and 503 or 200 on a real one):
 ```bash
 scripts/compose_smoke.sh
 ```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph data["Data pipeline (DVC: dvc.yaml, params.yaml)"]
+        PDF["files/*.pdf"] -->|rag-extract| CORPUS["data/corpus.json"]
+        CORPUS -->|"rag-ingest<br/>text-embedding-3-small"| INDEX["faiss_ev/<br/>FAISS index"]
+    end
+    REMOTE[("LLM-Project-data<br/>public GitHub DVC remote")]
+    INDEX -->|rag-publish-data| REMOTE
+    REMOTE -->|"dvc pull (anonymous HTTPS)"| IMAGE
+
+    subgraph svc["docker compose"]
+        IMAGE["Docker image<br/>data stage: dvc pull"] --> API["FastAPI<br/>POST /ask · GET /health"]
+        API --> ENGINE["RagEngine<br/>history-aware retrieval"]
+        ENGINE --> RETRIEVER["FAISS retriever<br/>k=4, relevance threshold"]
+        ENGINE --> LLM["OpenAI gpt-4o-mini"]
+    end
+    CLIENT(["Client / Streamlit UI"]) -->|question| API
+    API -->|"answer + cited sources"| CLIENT
+
+    subgraph ci["GitHub Actions (every push and pull request)"]
+        LINT[lint] --> TEST[test]
+        TEST --> COMPOSE["compose smoke test<br/>clean build"]
+        TEST --> IDX["index: dvc pull + repro"]
+        IDX --> GATE{"RAGAS faithfulness<br/>>= 0.75?"}
+        GATE -->|yes| GHCR["push image to GHCR"]
+        COMPOSE --> GHCR
+    end
+
+    SWEEP["rag-sweep<br/>chunking experiments"] --> MLFLOW[("MLflow<br/>registry: rag-chunking-best")]
+```
+
+| Part | Where | What it does |
+| ---- | ----- | ------------ |
+| Extraction | `src/rag_service/extraction/` | PDF to one JSON record per article (Arabic and English headings) |
+| Ingestion | `src/rag_service/ingest/` | chunking, embeddings, FAISS index, article citations |
+| RAG engine | `src/rag_service/rag/` | history-aware retriever plus the answer chain; one instance per process |
+| API | `src/rag_service/api/` | FastAPI contract: 422 for invalid input, 503 without an engine or key |
+| Evaluation | `src/rag_service/evaluation/` | retrieval metrics for the sweep; the RAGAS faithfulness gate |
+| Tracking | `src/rag_service/tracking/` | MLflow sweep and model registry |
+| Data remote | `src/rag_service/data_remote.py` | publishing to, and checking, the GitHub DVC remote |
+
+## Run it
 
 Check it is up:
 
@@ -198,23 +248,23 @@ registered version retrieves exactly as the sweep measured.
 
 Comparison screenshots live in [`reports/`](reports/).
 
-### Why the sweep needs no API key
+### Embedding backends
 
 The sweep scores *retrieval*, not generation, so it never calls an LLM. The
 `embedding_model` setting selects the backend:
 
 | Value | Backend |
 | ----- | ------- |
-| `hashing` | deterministic hashed bag-of-words — offline, no key, used by CI |
+| `text-embedding-3-small` | OpenAI. The served index and the `params.yaml` default |
+| `hashing` | deterministic hashed bag-of-words. Offline, no key; used by the unit tests |
 | `hf:<model-id>` | local sentence-transformers |
-| `text-embedding-3-small`, ... | OpenAI |
 
-`hashing` is a lexical baseline, not a semantic model. Use it to compare
-chunking mechanics reproducibly; re-run the sweep with an OpenAI or HF model
-for numbers that reflect production quality:
+`hashing` is a lexical baseline, not a semantic model. It is useful for
+comparing chunking mechanics offline:
 
 ```bash
-rag-sweep --embedding-models text-embedding-3-small
+rag-sweep --embedding-models hashing                  # no key, free
+rag-sweep --embedding-models text-embedding-3-small   # production quality
 ```
 
 ### The evaluation set
@@ -226,18 +276,17 @@ a real retrieval test that needs no LLM, so it can gate CI.
 
 ## CI
 
-`.github/workflows/ci.yml` runs five jobs in sequence; each one gates the next.
+`.github/workflows/ci.yml` runs on every push to `DEV` and `main` and on every
+pull request. Each job gates the ones after it.
 
 | Job | Does | Needs a secret |
 | --- | ---- | -------------- |
 | `lint` | `ruff check` and `ruff format --check` | no |
-| `test` | the pytest suite, uploading a JUnit report | no |
-| `index` | rebuilds the index and checks it answers a query | optional |
+| `test` | the pytest suite (offline `hashing` embeddings), uploading a JUnit report | no |
+| `compose` | builds the image from the clean checkout, then probes `/health`, a 422 and `/ask` | no |
+| `index` | `dvc pull && dvc repro`, then checks the index answers a query | `OPENAI_API_KEY` |
 | `faithfulness` | **fails the build if RAGAS faithfulness < 0.75** | `OPENAI_API_KEY` |
-| `image` | builds and pushes to GHCR, then smoke-tests it | no (uses `GITHUB_TOKEN`) |
-
-Lint, test and the index rebuild need no key: `RAG_EMBEDDING_MODEL=hashing`
-puts CI on the deterministic offline backend.
+| `image` | on pushes only: builds and pushes to GHCR, then smoke-tests the pushed image | no (uses `GITHUB_TOKEN`) |
 
 ### The faithfulness gate
 
@@ -250,6 +299,17 @@ fails the job:
 ```bash
 rag-eval --questions data/ragas_questions.json --min-faithfulness 0.75
 ```
+
+Every question in `data/ragas_questions.json` records the page of the source
+PDF that answers it. A question the document cannot answer measures the
+question set, not the pipeline. Measured for v1.0.0: faithfulness **0.850**,
+20 of 20 answers scored (`gpt-4o-mini` as both answerer and judge). Every CI
+run re-measures it, and the report is uploaded as the `ragas-report`
+artifact.
+
+`rag-eval` exits 0 when the gate passes, 1 when faithfulness is below the
+threshold, and 2 when the evaluation could not run at all (for example a bad
+key). In the last case the cause appears as an annotation on the run page.
 
 Two deliberate choices:
 
@@ -268,10 +328,11 @@ from forks, which cannot read secrets.
 ### Data in CI
 
 The `index` job runs `rag-check-remote`, then `dvc pull && dvc repro` from
-the public GitHub remote, with no secrets. Only if GitHub cannot be reached
-does it fall back to `tests/fixtures/corpus.json`, a 12-article fixture that
-still exercises the article-segmented path end to end. It says so in the job
-log.
+the public GitHub remote. Pulling needs no secret. `dvc repro` re-embeds only
+when the data, code or `params.yaml` changed since `dvc.lock`, and that step
+uses `OPENAI_API_KEY`. Only if GitHub cannot be reached does the job fall back
+to `tests/fixtures/corpus.json`, a 12-article fixture indexed offline with
+`hashing`. It says so in the job log.
 
 ## Tests in Docker
 
