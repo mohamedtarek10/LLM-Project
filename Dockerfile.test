@@ -20,7 +20,7 @@ WORKDIR /app
 # --- dependencies (cached independently of the source) ---------------------- #
 COPY pyproject.toml README.md ./
 COPY src/rag_service/__init__.py src/rag_service/__init__.py
-RUN pip install --upgrade pip && pip install -e ".[dev,ingest,tracking]"
+RUN pip install --upgrade pip && pip install -e ".[dev,ingest,tracking,ragas]"
 
 # --- source, tests and DVC metadata ----------------------------------------- #
 COPY . .

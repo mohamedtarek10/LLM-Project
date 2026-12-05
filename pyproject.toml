@@ -50,7 +50,12 @@ finetune = [
 ]
 ui = ["streamlit>=1.37"]
 # Answer-quality evaluation. Needs an LLM, so it needs an API key.
-ragas = ["ragas>=0.2,<1.0"]
+ragas = [
+    "ragas>=0.2,<1.0",
+    # pyarrow 25+ needs NumPy 2, but langchain-community 0.3.x caps NumPy below
+    # 2; an unpinned install pairs them and `import datasets` fails.
+    "pyarrow>=15,<25",
+]
 # Experiment tracking and data versioning.
 tracking = [
     "mlflow>=2.16",

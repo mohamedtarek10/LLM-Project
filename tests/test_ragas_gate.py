@@ -285,3 +285,16 @@ def test_github_annotation_escapes_and_truncates():
 
     assert github_annotation("a%b\r\nc") == "a%25b%0D%0Ac"
     assert len(github_annotation("x" * 5000)) == 1000
+
+
+def test_the_ragas_stack_imports():
+    """Regression: an unpinned pyarrow needed NumPy 2 while langchain-community
+    held NumPy below 2, so the CI gate died on import before scoring anything."""
+    pytest.importorskip("ragas")
+    import datasets  # noqa: F401  (pulls in pyarrow)
+    import numpy
+    import pyarrow
+    from ragas import evaluate  # noqa: F401
+
+    assert int(pyarrow.__version__.split(".")[0]) < 25
+    assert numpy.__version__
